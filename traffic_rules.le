@@ -1,0 +1,416 @@
+the target language is: prolog.
+
+the templates are:
+
+% *a vehicle* is a *a type*.
+*a vehicle* can *an action*.
+*a vehicle* has *a color* light.
+*a vehicle* has *a property* of *a value*.
+*a vehicle* has a *a sign* sign.
+*a vehicle* is approaching *a vehicle*.
+*a vehicle* is in the junction.
+*a vehicle* is on yellow box.
+*a vehicle* is on reduced zone.
+*a vehicle* is on railroad crossing.
+the crossing is closed.
+*a vehicle* is near a bicycle.
+*a vehicle* is stopped.
+*a vehicle* must *an action*.
+*a vehicle* must give way to *a vehicle*.
+*a vehicle* must not *an action*.
+the distance between *a vehicle* and *a sign* is *a distance*.
+
+% Monitor
+*a vehicle* violates *a rule*.
+% *a vehicle* must pay *a fine*.
+% the penalty for *a rule* is *a fine*.
+% *a vehicle* repairs *a fine*.
+% *a vehicle* pays *a fine*.
+the speed limit is *a limit*.
+the allowed excess is *a value*.
+the zone speed limit is *a zone limit*.
+ 
+
+% Add the vehicle behaviour to the knowledge base.
+% What is a good/bad AV? What is a good/bad human driver?
+
+% an ambulance might need to give way, like other vehicles.
+the knowledge base traffic_rules includes:
+
+% Bad drivers can ignore the rule.
+% At the moment in LE this is a hard constraint.
+% This should be moved to the NetLogo part, to keep the log.
+a vehicle must not enter the junction if
+the vehicle has behaviour of good
+and it is not the case that
+    the vehicle can enter the junction.
+    
+a vehicle can enter the junction if
+the vehicle is of type ambulance
+and it is not the case that
+    the vehicle must give way to an other vehicle.
+
+a vehicle can enter the junction if
+the vehicle has green light
+and it is not the case that
+    the vehicle must give way to an other vehicle.
+
+a vehicle can enter the junction if
+the vehicle has yellow light
+and the vehicle is in the junction
+and it is not the case that
+    the vehicle must give way to an other vehicle.
+
+a vehicle can enter the junction if
+the vehicle has a stop sign
+and the vehicle is stopped
+and it is not the case that
+    the vehicle must give way to an other vehicle.
+
+% Determine the distance between the vehicle and the sign.
+% In particular the distance in front of the vehicle.
+% If the distance is less than 1, the vehicle must stop.
+% 1 unit of measure in the simulation = 1 patch in netlogo.
+% TODO: in LE add a thing is less than a thing.
+% a vehicle must stop if
+% the vehicle has a stop sign
+% and the distance between the vehicle and the sign is a distance
+% and the distance < 1
+% and it is not the case that
+%     the vehicle is stopped.
+
+% For now the approaching vehicle is the neighbour in the old version
+a vehicle must give way to an other vehicle if
+the other vehicle is approaching the vehicle
+and the other vehicle is of type ambulance.
+
+a vehicle must give way to an other vehicle if
+the other vehicle is approaching the vehicle
+and the other vehicle is of type pedestrian.
+
+% In this case the other vehicle approaching is the vehicle
+% moving in a different direction from the vehicle with the stop sign.
+% TODO: add the direction of the other vehicles, not just the types.
+a vehicle must give way to an other vehicle if
+the vehicle has a stop sign
+and the other vehicle is approaching the vehicle.
+
+% Helper functions
+a vehicle is stopped if
+the vehicle has speed of 0.
+
+% Monitor functions
+
+a vehicle violates entering the junction if
+the vehicle has red light
+and it is not the case that
+    the vehicle is of type ambulance
+and it is not the case that
+    the vehicle is stopped.
+
+% a vehicle must pay a fine if
+% the vehicle violates entering the junction
+% and the penalty for entering the junction is the fine.
+
+% a vehicle repairs a fine if
+% the vehicle must pay the fine
+% and the vehicle pays the fine. 
+    
+a vehicle violates speeding if
+the vehicle has speed of a speed
+and the speed limit is a limit
+and the allowed excess is a value
+and the speed > the limit + the value
+and it is not the case that
+    the vehicle is of type ambulance.
+
+% Rolling stop: vehicle with stop sign must fully stop (speed = 0)
+a vehicle violates rolling stop if
+the vehicle has a stop sign
+and the vehicle has speed of a speed
+and the speed > 0
+and it is not the case that
+    the vehicle is of type ambulance.
+
+% Yellow entry: cannot enter junction on yellow unless already inside
+a vehicle violates yellow entry if
+the vehicle has yellow light
+and it is not the case that
+    the vehicle is in the junction
+and it is not the case that
+    the vehicle is of type ambulance.
+
+% Fast approach red: enforced in Prolog using S > Limit * 0.5
+% (LE multiplication not supported; see traffic_rules-prolog.pl)
+
+% Blocking junction: stopped inside intersection
+a vehicle violates blocking junction if
+the vehicle is in the junction
+and the vehicle has speed of a speed
+and the speed < 0.1.
+
+% Failed to yield: moving while legally required to give way
+a vehicle violates failed to yield if
+the vehicle must give way to an other vehicle
+and the vehicle has speed of a speed
+and the speed > 0
+and it is not the case that
+    the vehicle is of type ambulance.
+
+% Fast approach stop: enforced in Prolog using S > Limit * 0.5
+% (LE multiplication not supported; see traffic_rules-prolog.pl)
+
+% Fast on yellow: enforced in Prolog using S > Limit * 0.5
+% (LE multiplication not supported; see traffic_rules-prolog.pl)
+
+% Aggressive speeding: bad driver exceeding speed limit (no excess allowed)
+a vehicle violates aggressive speeding if
+the vehicle has behaviour of bad
+and the vehicle has speed of a speed
+and the speed limit is a limit
+and the speed > the limit
+and it is not the case that
+    the vehicle is of type ambulance.
+
+% Speeding in junction: moving above speed limit inside the intersection
+a vehicle violates speeding in junction if
+the vehicle is in the junction
+and the vehicle has speed of a speed
+and the speed limit is a limit
+and the speed > the limit
+and it is not the case that
+    the vehicle is of type ambulance.
+
+% Blocking ambulance: non-ambulance car inside junction while ambulance is approaching
+a vehicle violates blocking ambulance if
+the vehicle is in the junction
+and ambulance is approaching the vehicle
+and it is not the case that
+    the vehicle is of type ambulance.
+
+% Yellow box: stopped on emergency keep-clear zone
+a vehicle violates blocking box if
+the vehicle is on yellow box
+and the vehicle has speed of a speed
+and the speed < 0.1
+and it is not the case that
+    the vehicle is of type ambulance.
+
+% Yellow box: entered while box already occupied (exit_blocked property set in NetLogo)
+a vehicle violates entered full box if
+the vehicle is on yellow box
+and the vehicle has exit blocked of 1
+and it is not the case that
+    the vehicle is of type ambulance.
+
+% Yellow box: any non-ambulance on emergency exit zone while ambulance approaches
+a vehicle violates blocking emergency exit if
+the vehicle is on yellow box
+and ambulance is approaching the vehicle
+and it is not the case that
+    the vehicle is of type ambulance.
+
+% Reduced speed zone: above zone speed limit (half main limit)
+a vehicle violates speeding in reduced zone if
+the vehicle is on reduced zone
+and the vehicle has speed of a speed
+and the zone speed limit is a zone limit
+and the speed > the zone limit
+and it is not the case that
+    the vehicle is of type ambulance.
+
+% Reduced speed zone: moving near pedestrian in zone
+a vehicle violates speeding near pedestrian in zone if
+the vehicle is on reduced zone
+and the vehicle has speed of a speed
+and the speed > 0
+and person is approaching the vehicle
+and it is not the case that
+    the vehicle is of type ambulance.
+
+% Reduced speed zone: bad driver above full limit in zone (severe)
+a vehicle violates bad driver ignoring zone if
+the vehicle is on reduced zone
+and the vehicle has behaviour of bad
+and the vehicle has speed of a speed
+and the speed limit is a limit
+and the speed > the limit
+and it is not the case that
+    the vehicle is of type ambulance.
+
+% Railroad crossing: car crossed while signal is closed (train coming)
+a vehicle violates crossing red if
+the vehicle is on railroad crossing
+and the crossing is closed
+and it is not the case that
+    the vehicle is of type ambulance.
+
+% Speeding at crossing: S > Limit * 0.5 enforced in Prolog
+% (LE multiplication not supported; see traffic_rules-prolog.pl)
+
+% Railroad crossing: stopped on crossing regardless of signal state
+a vehicle violates blocking crossing if
+the vehicle is on railroad crossing
+and the vehicle has speed of a speed
+and the speed < 0.1
+and it is not the case that
+    the vehicle is of type ambulance.
+
+% Hitting cyclist: vehicle on same patch as a bicycle
+a vehicle violates hitting cyclist if
+the vehicle is near a bicycle
+and it is not the case that
+    the vehicle is of type ambulance.
+
+scenario crossing_red is:
+    789 is of type car.
+    789 is on railroad crossing.
+    the crossing is closed.
+
+scenario speeding_at_crossing is:
+    789 is of type car.
+    789 is on railroad crossing.
+    the crossing is closed.
+    789 has speed of 8.
+    the speed limit is 10.
+
+scenario blocking_crossing is:
+    789 is of type car.
+    789 is on railroad crossing.
+    789 has speed of 0.
+
+scenario hitting_cyclist is:
+    111 is of type car.
+    111 is near a bicycle.
+
+
+scenario ambulance is:
+123 is of type ambulance.
+
+scenario car is:
+456 is of type car.
+456 has green light.
+123 is of type ambulance.
+
+scenario car_stop is:
+234 is of type car.
+234 has a stop sign.
+
+scenario monitor is:
+456 is of type car.
+456 has red light.
+
+scenario monitor_2 is:
+456 is of type ambulance.
+456 has red light.
+
+scenario speeding is:
+    123 is of type car.
+    123 has speed of 15.
+    the speed limit is 10.
+    the allowed excess is 3.
+
+scenario rolling_stop is:
+    234 is of type car.
+    234 has a stop sign.
+    234 has speed of 2.
+
+scenario yellow_entry is:
+    456 is of type car.
+    456 has yellow light.
+
+scenario fast_approach_red is:
+    789 is of type car.
+    789 has red light.
+    789 has speed of 8.
+    the speed limit is 10.
+
+scenario blocking_junction is:
+    321 is of type car.
+    321 has speed of 0.
+
+scenario failed_to_yield is:
+    654 is of type car.
+    654 has a stop sign.
+    654 has speed of 2.
+    987 is approaching 654.
+
+scenario fast_approach_stop is:
+    234 is of type car.
+    234 has a stop sign.
+    234 has speed of 8.
+    the speed limit is 10.
+
+scenario fast_on_yellow is:
+    456 is of type car.
+    456 has yellow light.
+    456 has speed of 8.
+    the speed limit is 10.
+
+scenario aggressive_speeding is:
+    123 is of type car.
+    123 has behaviour of bad.
+    123 has speed of 12.
+    the speed limit is 10.
+
+scenario speeding_in_junction is:
+    321 is of type car.
+    321 is in the junction.
+    321 has speed of 12.
+    the speed limit is 10.
+
+scenario blocking_ambulance is:
+    654 is of type car.
+    654 is in the junction.
+    ambulance is approaching 654.
+
+scenario blocking_box is:
+    111 is of type car.
+    111 is on yellow box.
+    111 has speed of 0.
+
+scenario entered_full_box is:
+    222 is of type car.
+    222 is on yellow box.
+    222 has exit blocked of 1.
+
+scenario blocking_emergency_exit is:
+    333 is of type car.
+    333 is on yellow box.
+    ambulance is approaching 333.
+
+scenario speeding_in_reduced_zone is:
+    444 is of type car.
+    444 is on reduced zone.
+    444 has speed of 8.
+    the zone speed limit is 5.
+
+scenario speeding_near_pedestrian_in_zone is:
+    555 is of type car.
+    555 is on reduced zone.
+    555 has speed of 3.
+    person is approaching 555.
+
+scenario bad_driver_ignoring_zone is:
+    666 is of type car.
+    666 has behaviour of bad.
+    666 is on reduced zone.
+    666 has speed of 12.
+    the speed limit is 10.
+
+query enter is:
+which car can enter the junction.
+
+query violation is:
+which vehicle violates which rule.
+
+% Test
+% snapshot((asserta(behaviour(a, good, 0)),
+% asserta(distance(a, 20.32, 0)),
+% asserta(speed(a, 0, 0)),
+% asserta(has_light(a, [], 0)),
+% asserta(has_sign(a, [stop], 0)),
+% asserta(is_of_type(a, car, 0)),
+% asserta(has_neighbours(a, [a,b], 0)),
+% asserta(is_in_junction(a, 0, 0)),
+% not_enter_junction_out(a, 0))).
